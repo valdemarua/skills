@@ -38,13 +38,26 @@ queues, browsers, emulators). For each one:
 
 ## Parallelism
 
-- Measure on the real runner: on a small runner, processes compete with each
-  other and with service containers, and each pays app boot again.
-- Concurrent browsers are a separate risk; if parallel browser tests lose
-  sessions, run them in one process and parallelize the rest.
-- Parallel processes need isolated state: per-process databases (in Rails,
-  `TEST_ENV_NUMBER` in the database name, and a `DATABASE_URL` without a name),
-  temp dirs, ports.
+Parallel processes only help when spare CPUs exist. Decide CI and local
+separately: the same suite can win on a laptop and lose on a runner.
+
+- **Count the runner's CPUs** (`nproc` in a step): small hosted runners have 2.
+  Service containers (Postgres, Redis, search) share those CPUs with the test
+  processes.
+- **Estimate before trying.** Parallel time is roughly one boot plus the work
+  divided by the CPUs left free, plus the slowest process's tail. Each process
+  pays app boot and its own database setup again, so on 2 CPUs with a database
+  alongside, two processes can be slower than one.
+- **It pays off** when the suite's work is large compared to boot, or on a
+  runner with more CPUs. Larger runners cost more per minute, so compare billed
+  minutes as well as wall time.
+- **Locally**, a many-core machine often wins; offer parallelism as a local
+  command without changing CI.
+- **Browser tests are a separate risk**: concurrent browsers compete for CPU and
+  memory and lose sessions. If they do, run them in one process and parallelize
+  the rest.
+- Parallel processes need isolated state: per-process databases, temp dirs,
+  ports.
 
 ## Setup steps
 

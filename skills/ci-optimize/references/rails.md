@@ -49,8 +49,9 @@ check or a default to measure, not a verdict.
 
 ## Parallelism
 
-- `parallel_tests` or Rails' `parallelize`: measure on the runner's real CPU
-  count; on 2 vCPUs with Postgres alongside, it can be slower than one process.
+- `parallel_tests` or Rails' `parallelize`: see the parallelism rules in
+  `test-suites.md`. Locally, `bundle exec parallel_rspec` with `-n` set to the
+  core count is a cheap win to offer.
 - Per-process databases: `database: app_test<%= ENV["TEST_ENV_NUMBER"] %>` and
   a `DATABASE_URL` without a database name (a name in the URL wins for every
   process).
