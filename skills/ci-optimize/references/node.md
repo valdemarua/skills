@@ -6,7 +6,7 @@
   with `~/.npm` cached (observed 13s for 320 packages). Cache `node_modules`
   keyed on `package-lock.json`, the Node version file and the OS, and skip
   `npm ci` on a hit. Restore time scales with size: measure `du -sh
-  node_modules` (observed 443 MB on disk, an 87 MB cache entry).
+  node_modules` (observed 443 MB on disk, an 87 MB cache entry, 4s to restore against 12–16s for `npm ci`).
 - Switching to pnpm or bun makes cold installs faster, but a cached
   `node_modules` removes most of that gap. The switch touches Dockerfiles, docs,
   and any tool or test that reads `package-lock.json`; decide it across all
