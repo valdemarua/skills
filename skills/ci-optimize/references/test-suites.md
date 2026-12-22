@@ -1,5 +1,7 @@
 # Test suites
 
+Rails how-tos for each section: [`rails.md`](rails.md).
+
 ## Profile first
 
 Use the framework's own profiler before touching anything: slowest examples and

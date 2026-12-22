@@ -21,6 +21,8 @@ Load the matching references before changing anything:
   measurement commands, caches, path filters. Any GitHub Actions pipeline.
 - [`references/test-suites.md`](references/test-suites.md): profiling, browser
   tests, parallelism, external services. Any pipeline that runs a test suite.
+- [`references/rails.md`](references/rails.md): RSpec/TestProf, Capybara
+  drivers, Searchkick/Sidekiq stubs, DB setup, images. Any Rails app.
 - [`references/node.md`](references/node.md): installs and frontend checks.
 
 A stack or provider with no reference gets one written from what you measure
