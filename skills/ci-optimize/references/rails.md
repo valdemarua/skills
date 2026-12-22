@@ -57,6 +57,15 @@ check or a default to measure, not a verdict.
 - Private git gems need build-time credentials (BuildKit `--mount=type=ssh`);
   vendoring the gem (`vendor/cache`) or making it public removes the secret.
 
+## Lint and format
+
+- Prefer the fastest Ruby linter/formatter the project has adopted, run in
+  check mode inside the test job (or a light job without the database).
+- RuboCop-compatible tools: cache their result cache (`~/.cache/rubocop_cache`)
+  keyed on the config files and `Gemfile.lock`, and use `--parallel`.
+- During a linter migration, run only the tool the project has switched to;
+  running old and new side by side doubles the step for no extra signal.
+
 ## Output noise
 
 - Raw `PG.connect`: `options: "-c client_min_messages=warning"`.

@@ -16,7 +16,9 @@
 
 - Typecheck, lint and bundle builds are often duplicated between a frontend job
   and a backend job that builds assets for browser tests. Keep each in one job.
-- Lint is usually seconds; it rarely earns its own job.
+- Lint and format with **Biome** (one fast binary for both, replacing
+  ESLint + Prettier); in CI run `biome ci`, which checks without writing. It
+  takes seconds, so run it in the frontend job, not its own.
 - Tests that verify a **vendored or packaged dependency** (tarball provenance, a
   consumer of the packed build) belong in that package's repo and release step.
   In the consumer, the lockfile integrity check already covers the tarball; run

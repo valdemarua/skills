@@ -79,6 +79,10 @@ Answer from logs and code, not from the step's name:
   by caching installed output; work is cut by removing per-test overhead.
 - **Does it belong in this job?** Artifact smoke tests belong with the job that
   builds the artifact.
+- **Lint and format checks:** prefer fast single-binary tools that lint and
+  format in one pass, run in check mode, inside a job that already exists.
+  They take seconds and rarely earn their own job. Stack choices are in the
+  references.
 
 Classify every step: **keep**, **speed up**, **move**, or **remove**, each with a
 reason grounded in a log line or file. Security scanning and dependency-update
