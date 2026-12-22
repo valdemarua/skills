@@ -52,10 +52,10 @@ check or a default to measure, not a verdict.
 
 ## Images
 
-- A Dockerfile that copies `Gemfile.lock` before `bundle install` rebuilds the
-  gem layer on every gem change; batch gem changes.
-- Private git gems need build-time credentials (BuildKit `--mount=type=ssh`);
-  vendoring the gem (`vendor/cache`) or making it public removes the secret.
+- Copy dependency manifests (`Gemfile*`, `package*.json`) and install before
+  copying app code, so code-only changes reuse the dependency layers.
+- Private git gems need build-time credentials; vendoring the gem or making it
+  public removes the secret from the build.
 
 ## Lint and format
 
@@ -68,7 +68,6 @@ check or a default to measure, not a verdict.
 
 ## Output noise
 
-- Raw `PG.connect`: `options: "-c client_min_messages=warning"`.
-- `:unprocessable_entity` → `:unprocessable_content` (same 422, no Rack warning).
-- Rake tasks that `abort`: `expect { ... }.to output(/msg/).to_stderr`.
-- Libraries logging to STDOUT (e.g. Shrine): point their logger at `Rails.logger`.
+Grep the CI log for `WARNING`, `DEPRECATION`, `NOTICE` and stray `puts`. Typical
+Rails sources: Rails/Rack deprecations, database notices on raw connections,
+and gems logging to STDOUT (point them at `Rails.logger` in tests).
