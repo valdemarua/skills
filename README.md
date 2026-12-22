@@ -13,6 +13,6 @@ npx skills add valdemarua/skills          # from GitHub, once pushed
 ln -s ~/Sites/skills/skills/ci-optimize ~/.claude/skills/ci-optimize   # local checkout
 ```
 
-Each skill is `skills/<name>/SKILL.md` plus optional `references/`. Stack- or
-provider-specific findings go in a skill's `references/`, written from
-measurements in a real project.
+Each skill is `skills/<name>/SKILL.md` plus optional `references/`. Keep skills
+generic: concrete project findings become general checks or "prefer X, measure
+first" rules, with at most a short example.

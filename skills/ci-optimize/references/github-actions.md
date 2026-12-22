@@ -2,72 +2,64 @@
 
 ## Billing
 
-- Each job is billed separately, **rounded up to the whole minute**. A 40s job
-  costs a minute. Splitting work across more jobs (matrix sharding, a separate
-  lint job) adds a full setup and a rounded minute per job: faster wall time,
-  higher cost. Merging a short job into a long one saves under a minute but
-  lengthens the critical path; prefer separate jobs unless cost dominates.
-- Wall time of a job is what you pay for, whatever the CPU use. Idle cores in a
-  single-process test run are already paid for.
-- Private repos get the standard runner with **2 vCPUs** (public repos get
-  more). Check with `nproc` in a step before planning parallelism.
-- When the spending limit is hit or a payment fails, runs "fail" in seconds
-  with the annotation *"The job was not started because recent account payments
-  have failed or your spending limit needs to be increased"*. That is billing,
-  not code.
+- Public repos on **standard** runners are free; larger runners bill even on
+  public repos. Self-hosted runners cost nothing on GitHub's meter. Confirm
+  which case applies before optimizing for money.
+- Each job is billed separately and **rounded up to the minute**, with OS
+  multipliers (Linux ×1, Windows ×2, macOS ≈×10). More jobs means more setup
+  and more rounding: matrix sharding buys wall time with cost. Merging a short
+  job into a long one saves under a minute and lengthens the critical path.
+- You pay for a job's wall time whatever the CPU use.
+- Private repos get a smaller standard runner than public ones (often 2 vCPUs).
+  Read `nproc` in a step before planning parallelism.
+- Runs that "fail" in seconds with *"The job was not started because recent
+  account payments have failed or your spending limit needs to be increased"*
+  are billing, not code.
 
 ## Measuring
 
 ```bash
-gh run list --workflow test.yml -L 10 --json databaseId,conclusion,createdAt,updatedAt
+gh run list --workflow WORKFLOW.yml -L 10 --json databaseId,conclusion,createdAt,updatedAt
 gh api repos/OWNER/REPO/actions/runs/RUN_ID/jobs --jq '.jobs[] | .name as $j | .steps[] |
   "\($j)\t\(.name)\t\(((.completed_at|fromdate)-(.started_at|fromdate)))s"'
-gh run view RUN_ID --log --job JOB_ID > run.log   # only after the whole run completes
+gh api repos/OWNER/REPO/actions/jobs/JOB_ID/logs     # one finished job's log
+gh api repos/OWNER/REPO/actions/caches --jq '.actions_caches[] | "\(.key) \(.size_in_bytes)"'
 ```
 
-A run takes a few seconds to appear after `git push`; `gh run list -c SHA`
-before that returns nothing, and `gh api .../runs/<empty>` 404s.
+A run appears a few seconds after `git push`; querying before that returns
+nothing or 404. `gh run view --log` works only once the whole run finished.
 
 ## Caches
 
-- Cache the **installed output** keyed on the lockfile, runtime version file and
-  OS, and skip the install step on a hit
-  (`if: steps.<id>.outputs.cache-hit != 'true'`). Caching only the download
-  directory still pays the full install.
-- `awalsh128/cache-apt-pkgs-action` replaces `apt-get update && apt-get install`
-  (observed 16s → 4s for libvips once warm).
-- The repo cache is capped (10 GB) with eviction. `docker/build-push-action`
-  with `cache-to: type=gha,mode=max` stores every layer and can evict other
-  entries; a sibling image then rebuilds from scratch (observed 9s → 158s).
-  Prefer a registry cache next to the image
-  (`type=registry,ref=ghcr.io/OWNER/IMAGE:buildcache,mode=max`, needs
-  `packages: write`), and build an image only when its inputs change.
-- The first run after adding a cache misses and saves; measure the second.
+- Setup actions' built-in caches (`setup-node` `cache:`, `setup-ruby`
+  `bundler-cache:`) cache downloads or installed gems with sensible keys; start
+  there. Caching the installed output (e.g. `node_modules`) and skipping the
+  install on a hit is faster still; key it on the lockfile, runtime version and
+  OS, and measure the restore time against the install it replaces.
+- System packages: `awalsh128/cache-apt-pkgs-action` instead of `apt-get update`.
+- The repo cache is capped (10 GB) and evicts. Docker layer caches with
+  `type=gha,mode=max` are large and can evict each other; a registry cache next
+  to the image (`type=registry,ref=REGISTRY/IMAGE:buildcache,mode=max`) avoids
+  that.
 
-## Path filters
+## Triggers and path filters
 
-- `on.push.paths-ignore: ["docs/**", "**/*.md"]` skips docs-only pushes.
-- A separate workflow with `on.push.paths` runs subsystem checks only when that
-  subsystem changes. It does not gate jobs in other workflows (no `needs:`
-  across workflows); say so in a comment. Add `workflow_dispatch` for manual
-  runs, and list the workflow's own file in its paths.
-- Inside one job, `dorny/paths-filter` gates a step (e.g. build an image only if
-  the files its Dockerfile `COPY`s changed). Mirror the `COPY` list exactly.
-- "Everything except" needs `predicate-quantifier: every` with `'**'` plus
-  `'!spec/**'`-style negations. That setting applies to **every** filter in the
-  step, so a filter listing several positive paths must become one brace glob
-  (`'{.nvmrc,package.json,services/x/**}'`), or it matches nothing. Matching
-  uses picomatch with `dot: true`; test patterns locally with
-  `node -e 'require("picomatch")(...)'` before pushing.
-- Gate the deploy on the same filter outputs as the builds, so a push that
-  builds nothing deploys nothing.
+- `paths-ignore` for docs-only pushes; a separate workflow with `paths` for
+  subsystem checks. Workflows cannot `needs:` each other, so a separate
+  workflow does not gate a deploy; say so in a comment. Add
+  `workflow_dispatch`, and list the workflow's own file in its paths.
+- Inside a job, `dorny/paths-filter` gates steps. "Everything except" needs
+  `predicate-quantifier: every` with `'**'` plus `'!dir/**'` negations; that
+  setting applies to every filter in the step, so a filter with several
+  positive paths must be one brace glob (`'{a,b/**}'`). Matching is picomatch
+  with `dot: true`: test patterns locally before pushing.
+- Gate a deploy on the same outputs as the builds it ships.
+- `push` plus `pull_request` runs the same commit twice; pick per branch.
 
 ## Gotchas
 
-- `concurrency: cancel-in-progress` cancels a running build/deploy when you push
-  again. Wait for a deploy to finish before pushing follow-ups.
-- The `CI` env var is always set; frameworks often key headless browsers and
-  eager loading off it, which makes driver setup steps (chromedriver, Xvfb) and
-  separate load checks redundant.
-- Chrome is preinstalled on ubuntu runners; Selenium Manager fetches the matching
-  driver.
+- `concurrency: cancel-in-progress` cancels a running deploy when you push
+  again; let deploys finish before pushing follow-ups.
+- The `CI` env var is always set and often switches frameworks to headless
+  browsers and eager loading, which can make display and driver setup steps or
+  separate load checks redundant. Browsers come preinstalled on hosted runners.

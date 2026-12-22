@@ -1,89 +1,101 @@
 ---
 name: ci-optimize
-description: Use when a CI pipeline is slow or expensive — auditing which steps earn their minutes, cutting run time or billed minutes, caching, path-filtered workflows, test parallelism, or Docker build/deploy time. Use when CI jobs fail to start because of a spending limit.
+description: Use when a CI pipeline is slow or expensive — auditing which jobs and steps earn their minutes, cutting run time or billed minutes, caching, path filters, test-suite speed, or image build and deploy time.
 ---
 
 # Optimizing a CI pipeline
 
-The goal is fewer billed minutes and a shorter wait on every push, with the same
-bugs still caught. Work from **measurements**, not from how a step looks: most
-wins come from steps that do nothing useful, run on every push when they only
-matter for a few paths, or repeat per-test overhead.
+The goal is a shorter wait and fewer billed minutes on every push, with the same
+bugs still caught. **The order is the skill.** For every job, then every step:
 
-Load the references that match the project before changing anything:
+1. **Does it need to run at all?** Redundant, dead, or duplicating work another
+   job or the deploy platform already does.
+2. **Does it need to run on this push?** Path filters, triggers, schedules.
+3. **Only then: how do we make it faster?** Caching, setup, per-test overhead.
+
+Deleting a job saves all of it; caching one saves a fraction.
+
+Load the matching references before changing anything:
 
 - [`references/github-actions.md`](references/github-actions.md): billing,
-  runners, caches, path filters, gotchas. Read for any GitHub Actions pipeline.
-- [`references/rails.md`](references/rails.md): RSpec, Capybara/Chrome,
-  Postgres, search, Docker bundle layers.
-- [`references/node.md`](references/node.md): npm installs, frontend checks,
-  vendored packages, package-manager switches.
+  measurement commands, caches, path filters. Any GitHub Actions pipeline.
+- [`references/test-suites.md`](references/test-suites.md): profiling, browser
+  tests, parallelism, external services. Any pipeline that runs a test suite.
+- [`references/node.md`](references/node.md): installs and frontend checks.
 
-For another stack or CI provider, apply the steps below and record what you
-learn as a new reference file, written from measurements in that project.
+A stack or provider with no reference gets one written from what you measure
+in that project.
 
 ## 1. Baseline
 
-Pull the last successful run of every workflow: each job's duration and each
-step's duration, the runner's CPU count, cache hit or miss lines, and the test
-framework's own timing output (slowest examples, per-group totals).
+Pull the last successful runs: each job's and step's duration, the runner's CPU
+count, cache hit/miss lines, which services/containers start, and the test
+framework's own timing output. Figures come from data; anything estimated is
+labelled an estimate.
 
-Done when every step over ~5s has a number, and you know which job is the
-critical path and how each job is billed.
+Done when every step over ~5s has a number and you know the critical path and
+how each job is billed.
 
-## 2. Audit each job, then each step
+## 2. Map paths to jobs
 
-First map the repo's paths to the jobs they can affect. For each top-level
-path, ask which jobs its change can turn red or change the output of:
+For each top-level path, decide which jobs its change can turn red or change
+the output of:
 
-- **Tests** run for code, tests, dependencies and test config. Docs, READMEs and
-  design assets change none of them.
-- **Image build and deploy** run for what the image contains and how it starts.
-  Specs, test-only tooling, docs and CI config change none of it; a push that
-  touches only those needs tests, not a new image.
-- **Subsystem checks** run for that subsystem's paths only.
+- **Tests**: code, tests, dependencies, test config.
+- **Build and deploy**: what the artifact contains and how it starts. Read the
+  build file (`COPY` lines, packaging config) and grep for code that reads
+  non-code paths at runtime (fixtures, docs) before excluding them.
+- **Subsystem checks**: that subsystem's paths only.
 
-Check the claim against the Dockerfile's `COPY` lines and any code that reads
-non-code paths at runtime (`grep -rn 'Rails.root.join("spec'`, fixture loaders).
-Encode the map as workflow `paths-ignore`, per-workflow `paths`, and one filter
-step that gates the build steps and the deploy together.
+Docs-only pushes need no CI. Test-only pushes need tests, no new artifact.
+Encode the map as trigger filters and one gating step per job.
 
-Then, for every step, answer from logs and code, not from its name:
+## 3. Identify the deploy model
 
-- **What does it catch that no other step catches?** Look for duplicates across
-  jobs (the same typecheck or build in two jobs) and for checks a later step
-  already implies.
-- **Is its output used?** A service that is started but that every test
-  depending on it skips (because an env flag is never set in CI) is pure cost.
-  Count the skips in the log.
-- **Does it need to run on every push?** Integration checks for one subsystem
-  (an image smoke, a vendored-package contract) belong in a workflow filtered to
-  that subsystem's paths. Docs-only pushes need no CI at all.
-- **Does it belong in this job?** Image builds and their smoke tests belong in
-  the build/deploy job, which builds the image anyway.
-- **Is its time setup or work?** Setup (installs, service boot, apt) is cut by
-  caching the *installed* output; work is cut by removing per-test overhead.
+What builds the artifact today, and what deploys it?
 
-Classify each step: **keep**, **speed up**, **move** (path-filtered workflow or
-build job), or **remove**. Done when every step has a class and a reason
-grounded in a log line or a file.
+- Platform builds from git (Vercel, Netlify, Heroku, PaaS build mode): a CI
+  build for deploying is duplicated work; CI only gates.
+- Platform pulls a prebuilt image or artifact: CI builds it, only when its
+  inputs change, and deploys only when something was built.
+- Library or CLI: a tag-triggered release replaces per-push builds.
 
-## 3. Change and measure
+Moving builds between CI and the deploy host trades CI minutes for host
+resources, secret handling and "the tested artifact is the deployed one".
+Weigh those before moving anything.
 
-- Group changes so a regression points at one cause. Parallelism, browser
-  drivers and caching are separate experiments.
-- Before pushing, run the exact CI commands locally.
-- Treat parallelism as a hypothesis: measure it on the real runner's CPU count
-  against the single-process time, then keep or revert it on the numbers.
-- Fix output noise at its source (silence the notice, assert expected stderr,
-  replace the deprecated call) so real warnings stay visible.
+## 4. Audit each step
 
-## 4. Verify
+Answer from logs and code, not from the step's name:
 
-Read the step timings of the **next two** runs: the first after a cache change
-only saves the cache, so the warm run is the real number. Lockfile changes also
-invalidate Docker layers once.
+- **What does it catch that nothing else does?** Look for the same check in two
+  jobs and checks a later step already implies.
+- **Is its output used?** For every service or container the job starts, find
+  the tests that need it and confirm they run (count skips in the log). A
+  service whose tests all skip is pure startup cost.
+- **Is it setup or work?** Setup (installs, service boot, system packages) is cut
+  by caching installed output; work is cut by removing per-test overhead.
+- **Does it belong in this job?** Artifact smoke tests belong with the job that
+  builds the artifact.
 
-Done when you can show a before/after table per job, plus what each push now
-costs in billed minutes, and every removed check is either redundant (name the
-step that covers it) or moved (name the workflow that runs it).
+Classify every step: **keep**, **speed up**, **move**, or **remove**, each with a
+reason grounded in a log line or file. Security scanning and dependency-update
+jobs get an explicit warning before any change; cost is not their only axis.
+
+## 5. Change and measure
+
+- One experiment per change: parallelism, a browser driver, a cache, a filter.
+  A regression then points at one cause.
+- Run the exact CI commands locally before pushing.
+- Every "prefer X" in the references is a hypothesis: benchmark it on the real
+  runner against the current number, then keep or revert on the result.
+- Fix output noise at its source so real warnings stay visible.
+
+## 6. Verify
+
+Read the next **two** runs: a new cache misses and saves first, and dependency
+or lockfile changes invalidate build layers once.
+
+Done when you have a before/after table per job, the billed minutes per push,
+and every removed check is either redundant (name what covers it) or moved
+(name where it runs).
