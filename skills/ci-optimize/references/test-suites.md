@@ -53,6 +53,11 @@ separately: the same suite can win on a laptop and lose on a runner.
   minutes as well as wall time.
 - **Locally**, a many-core machine often wins; offer parallelism as a local
   command without changing CI.
+- Example (a Rails suite, ~1,900 examples, Postgres service): on a 2-vCPU
+  GitHub runner, the specs without a browser took 117s in 2 processes against
+  ~90s in one (boot went from 4s to 9s per process); two concurrent Chromes
+  lost 17 of 79 browser sessions. On a 10-core laptop, 4 processes ran the same
+  specs in 66s.
 - **Browser tests are a separate risk**: concurrent browsers compete for CPU and
   memory and lose sessions. If they do, run them in one process and parallelize
   the rest.
