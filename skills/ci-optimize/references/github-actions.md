@@ -38,8 +38,10 @@ before that returns nothing, and `gh api .../runs/<empty>` 404s.
   (observed 16s → 4s for libvips once warm).
 - The repo cache is capped (10 GB) with eviction. `docker/build-push-action`
   with `cache-to: type=gha,mode=max` stores every layer and can evict other
-  entries; a sibling image then rebuilds from scratch. Give each image its own
-  `scope`, and build an image only when its inputs change.
+  entries; a sibling image then rebuilds from scratch (observed 9s → 158s).
+  Prefer a registry cache next to the image
+  (`type=registry,ref=ghcr.io/OWNER/IMAGE:buildcache,mode=max`, needs
+  `packages: write`), and build an image only when its inputs change.
 - The first run after adding a cache misses and saves; measure the second.
 
 ## Path filters
@@ -51,6 +53,14 @@ before that returns nothing, and `gh api .../runs/<empty>` 404s.
   runs, and list the workflow's own file in its paths.
 - Inside one job, `dorny/paths-filter` gates a step (e.g. build an image only if
   the files its Dockerfile `COPY`s changed). Mirror the `COPY` list exactly.
+- "Everything except" needs `predicate-quantifier: every` with `'**'` plus
+  `'!spec/**'`-style negations. That setting applies to **every** filter in the
+  step, so a filter listing several positive paths must become one brace glob
+  (`'{.nvmrc,package.json,services/x/**}'`), or it matches nothing. Matching
+  uses picomatch with `dot: true`; test patterns locally with
+  `node -e 'require("picomatch")(...)'` before pushing.
+- Gate the deploy on the same filter outputs as the builds, so a push that
+  builds nothing deploys nothing.
 
 ## Gotchas
 

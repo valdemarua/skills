@@ -31,9 +31,24 @@ framework's own timing output (slowest examples, per-group totals).
 Done when every step over ~5s has a number, and you know which job is the
 critical path and how each job is billed.
 
-## 2. Audit each step
+## 2. Audit each job, then each step
 
-For every step, answer from logs and code, not from its name:
+First map the repo's paths to the jobs they can affect. For each top-level
+path, ask which jobs its change can turn red or change the output of:
+
+- **Tests** run for code, tests, dependencies and test config. Docs, READMEs and
+  design assets change none of them.
+- **Image build and deploy** run for what the image contains and how it starts.
+  Specs, test-only tooling, docs and CI config change none of it; a push that
+  touches only those needs tests, not a new image.
+- **Subsystem checks** run for that subsystem's paths only.
+
+Check the claim against the Dockerfile's `COPY` lines and any code that reads
+non-code paths at runtime (`grep -rn 'Rails.root.join("spec'`, fixture loaders).
+Encode the map as workflow `paths-ignore`, per-workflow `paths`, and one filter
+step that gates the build steps and the deploy together.
+
+Then, for every step, answer from logs and code, not from its name:
 
 - **What does it catch that no other step catches?** Look for duplicates across
   jobs (the same typecheck or build in two jobs) and for checks a later step
