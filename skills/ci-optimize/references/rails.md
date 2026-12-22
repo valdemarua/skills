@@ -65,9 +65,10 @@ check or a default to measure, not a verdict.
 
 ## Lint and format
 
-- Prefer the fastest Ruby linter/formatter the project has adopted, run in
-  check mode inside the test job (or a light job without the database).
-- RuboCop-compatible tools: cache their result cache (`~/.cache/rubocop_cache`)
+- Prefer a fast native linter such as `rbcop` (RuboCop-compatible, reads
+  `.rubocop.yml`) over plain RuboCop or Standard, run in check mode inside the
+  test job (or a light job without the database).
+- RuboCop-compatible tools: cache their result cache (`RUBOCOP_CACHE_ROOT`, default `~/.cache/rubocop_cache`)
   keyed on the config files and `Gemfile.lock`, and use `--parallel`.
 - During a linter migration, run only the tool the project has switched to;
   running old and new side by side doubles the step for no extra signal.
