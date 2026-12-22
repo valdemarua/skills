@@ -65,9 +65,3 @@ check or a default to measure, not a verdict.
   keyed on the config files and `Gemfile.lock`, and use `--parallel`.
 - During a linter migration, run only the tool the project has switched to;
   running old and new side by side doubles the step for no extra signal.
-
-## Output noise
-
-Grep the CI log for `WARNING`, `DEPRECATION`, `NOTICE` and stray `puts`. Typical
-Rails sources: Rails/Rack deprecations, database notices on raw connections,
-and gems logging to STDOUT (point them at `Rails.logger` in tests).

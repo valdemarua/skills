@@ -95,7 +95,6 @@ jobs get an explicit warning before any change; cost is not their only axis.
 - Run the exact CI commands locally before pushing.
 - Every "prefer X" in the references is a hypothesis: benchmark it on the real
   runner against the current number, then keep or revert on the result.
-- Fix output noise at its source so real warnings stay visible.
 
 ## 6. Verify
 

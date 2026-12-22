@@ -54,10 +54,3 @@ queues, browsers, emulators). For each one:
   in CI).
 - Native libraries the app loads at boot (image processing, PDF) are needed;
   cache their installation instead of removing them.
-
-## Output noise
-
-Warnings that print on every run hide the ones that matter. Fix each at its
-source: silence expected database notices on the connection that causes them,
-assert expected stderr instead of letting it print, route library loggers to
-the test log, replace deprecated calls.
