@@ -23,9 +23,14 @@ check or a default to measure, not a verdict.
 
 ## Browser specs
 
-- Cuprite (`cuprite` + `ferrum`) is usually faster than Selenium: register the
-  driver, run the system suite on both, compare time and failures. Expect fixes
-  for missing waits and covered clicks.
+- Cuprite (`cuprite` + `ferrum`) removes chromedriver and Selenium's moving
+  parts. Its speed gain comes mostly over setups that restart the browser per
+  example; against a suite that already reuses one browser it can be even.
+  Benchmark both on the same machine and seed. Migration gotchas: Cuprite waits
+  for pending requests, so set `url_allowlist` to the test server (third-party
+  scripts stall visits); wrap the action that opens a dialog in
+  `accept_confirm { ... }`; replace `driver.browser` calls with Capybara or
+  `evaluate_script`.
 - Count browser starts: a driver patch that rescues reset errors with `quit` (a
   Chrome/Capybara version mismatch) starts Chrome per example. Clear cookies and
   the app origin's storage instead, then run `--order rand:SEED` twice.
