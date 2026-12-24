@@ -7,8 +7,19 @@
   which case applies before optimizing for money.
 - Each job is billed separately and **rounded up to the minute**, with OS
   multipliers (Linux ×1, Windows ×2, macOS ≈×10). More jobs means more setup
-  and more rounding: matrix sharding buys wall time with cost. Merging a short
-  job into a long one saves under a minute and lengthens the critical path.
+  and more rounding: matrix sharding buys wall time with cost.
+- A job's billed time runs from its start to its end, setup and post steps
+  included; time queued for a runner and skipped jobs cost nothing. A 5s job
+  costs a whole minute, so a run's bill is the sum of each job's seconds
+  rounded up, not the run's duration.
+- Merging jobs depends on how they run. A short job **in parallel** with a long
+  one saves under a minute merged, and adds its time to the critical path:
+  keep it separate. A job that **`needs:`** another already waits for it:
+  as that job's last step (`if:` for the branch or event), it saves its own
+  minute and setup, lengthens nothing, and fits in the long job's last
+  minute when short. Typical case: a deploy job that triggers the platform and
+  waits for its result (a deploy job of ~45s cost 379 billed minutes over 345
+  master pushes in one Rails app).
 - You pay for a job's wall time whatever the CPU use.
 - Private repos get a smaller standard runner than public ones (often 2 vCPUs).
   Read `nproc` in a step before planning parallelism.
@@ -23,6 +34,11 @@ gh run list --workflow WORKFLOW.yml -L 10 --json databaseId,conclusion,createdAt
 gh api repos/OWNER/REPO/actions/runs/RUN_ID/jobs --jq '.jobs[] | .name as $j | .steps[] |
   "\($j)\t\(.name)\t\(((.completed_at|fromdate)-(.started_at|fromdate)))s"'
 gh api repos/OWNER/REPO/actions/jobs/JOB_ID/logs     # one finished job's log
+# billed minutes per job over recent runs: each job's seconds rounded up to a minute
+gh run list --workflow WORKFLOW.yml -L 50 --event push --json databaseId --jq '.[].databaseId' |
+  while read -r id; do gh api repos/OWNER/REPO/actions/runs/$id/jobs --jq '.jobs[] |
+    select(.conclusion == "success") | "\(.name) \((.completed_at|fromdate) - (.started_at|fromdate))"'; done |
+  awk '{n[$1]++; b[$1] += int(($2 + 59) / 60)} END {for (j in n) print j, n[j] " runs", b[j] " billed min"}'
 gh api repos/OWNER/REPO/actions/caches --jq '.actions_caches[] | "\(.key) \(.size_in_bytes)"'
 ```
 
@@ -53,7 +69,10 @@ nothing or 404. `gh run view --log` works only once the whole run finished.
   setting applies to every filter in the step, so a filter with several
   positive paths must be one brace glob (`'{a,b/**}'`). Matching is picomatch
   with `dot: true`: test patterns locally before pushing.
-- Gate a deploy on the same outputs as the builds it ships.
+- Gate a deploy on the same outputs as the builds it ships, compared with the
+  **last deployed commit**, not the push's `before`: after a red push, a
+  test-only fix would otherwise skip the deploy and the earlier change never
+  ships. Without a record of the deployed commit, deploy every push.
 - `push` plus `pull_request` runs the same commit twice; pick per branch.
 
 ## Gotchas
