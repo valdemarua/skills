@@ -62,11 +62,6 @@ What builds the artifact today, and what deploys it?
   inputs change, and deploys only when something was built.
 - Library or CLI: a tag-triggered release replaces per-push builds.
 
-A deploy that calls the platform and waits for its result is worth its wait:
-without it a failed build or migration leaves the run green. Make it the
-test job's last step rather than a job of its own (billing in
-[`references/github-actions.md`](references/github-actions.md)).
-
 Moving builds between CI and the deploy host trades CI minutes for host
 resources, secret handling and "the tested artifact is the deployed one".
 Weigh those before moving anything.
