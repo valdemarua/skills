@@ -53,7 +53,9 @@ nothing or 404. `gh run view --log` works only once the whole run finished.
   there. Caching the installed output (e.g. `node_modules`) and skipping the
   install on a hit is faster still; key it on the lockfile, runtime version and
   OS, and measure the restore time against the install it replaces.
-- System packages: `awalsh128/cache-apt-pkgs-action` instead of `apt-get update`.
+- System packages: check the runner image's preinstalled software first; a
+  container job on an image that already has them skips `apt-get` entirely.
+  Third-party apt-cache actions exist; they fall under the pinning rule below.
 - The repo cache is capped (10 GB) and evicts. Docker layer caches with
   `type=gha,mode=max` are large and can evict each other; a registry cache next
   to the image (`type=registry,ref=REGISTRY/IMAGE:buildcache,mode=max`) avoids
@@ -65,16 +67,28 @@ nothing or 404. `gh run view --log` works only once the whole run finished.
   subsystem checks. Workflows cannot `needs:` each other, so a separate
   workflow does not gate a deploy; say so in a comment. Add
   `workflow_dispatch`, and list the workflow's own file in its paths.
-- Inside a job, `dorny/paths-filter` gates steps. "Everything except" needs
+- Inside a job, gate steps with a shell step: `git diff --name-only BASE HEAD`
+  (checkout with `fetch-depth: 0`), match paths with `grep`, write the result
+  to `$GITHUB_OUTPUT`, and put `if:` on the gated steps. Test the step locally
+  against real commits before pushing.
+- If the project already uses `dorny/paths-filter`: "everything except" needs
   `predicate-quantifier: every` with `'**'` plus `'!dir/**'` negations; that
   setting applies to every filter in the step, so a filter with several
   positive paths must be one brace glob (`'{a,b/**}'`). Matching is picomatch
-  with `dot: true`: test patterns locally before pushing.
+  with `dot: true`.
 - Gate a deploy on the same outputs as the builds it ships, compared with the
   **last deployed commit**, not the push's `before`: after a red push, a
   test-only fix would otherwise skip the deploy and the earlier change never
   ships. Without a record of the deployed commit, deploy every push.
 - `push` plus `pull_request` runs the same commit twice; pick per branch.
+
+## Third-party actions
+
+- Prefer `actions/*`, the platform's own actions, or a few lines of shell over
+  a new dependency.
+- Pin any other action to a full commit SHA with its version in a comment
+  (`uses: owner/action@<40-char sha> # v2.3.1`), and read its repo before
+  adding it: a tag can be moved to different code, a SHA cannot.
 
 ## Gotchas
 
