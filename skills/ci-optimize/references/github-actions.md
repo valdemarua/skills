@@ -17,9 +17,12 @@
   keep it separate. A job that **`needs:`** another already waits for it:
   as that job's last step (`if:` for the branch or event), it saves its own
   minute and setup, lengthens nothing, and fits in the long job's last
-  minute when short. Typical case: a deploy job that triggers the platform and
-  waits for its result (a deploy job of ~45s cost 379 billed minutes over 345
-  master pushes in one Rails app).
+  minute when short. Typical case: a deploy job after the tests (a deploy job of
+  ~45s cost 379 billed minutes over 345 master pushes in one Rails app).
+- A deploy step starts the deploy (or builds and pushes the image, then starts
+  it) and ends. Waiting for the platform's result bills CI for the platform's
+  work; the platform's notifications report a failed deploy, including ones CI
+  didn't start.
 - You pay for a job's wall time whatever the CPU use.
 - Private repos get a smaller standard runner than public ones (often 2 vCPUs).
   Read `nproc` in a step before planning parallelism.
