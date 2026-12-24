@@ -20,9 +20,7 @@
   minute when short. Typical case: a deploy job after the tests (a deploy job of
   ~45s cost 379 billed minutes over 345 master pushes in one Rails app).
 - A deploy step starts the deploy (or builds and pushes the image, then starts
-  it) and ends. Waiting for the platform's result bills CI for the platform's
-  work; the platform's notifications report a failed deploy, including ones CI
-  didn't start.
+  it) and ends.
 - You pay for a job's wall time whatever the CPU use.
 - Private repos get a smaller standard runner than public ones (often 2 vCPUs).
   Read `nproc` in a step before planning parallelism.
