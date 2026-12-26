@@ -89,21 +89,45 @@ Classify every step: **keep**, **speed up**, **move**, or **remove**, each with 
 reason grounded in a log line or file. Security scanning and dependency-update
 jobs get an explicit warning before any change; cost is not their only axis.
 
-## 5. Change and measure
+## 5. Report and propose
 
-- Work on a branch and land it through review. Ask the user before removing a
-  job or changing what triggers or gates a deploy.
+Steps 1–4 change nothing. Report the current state, one row per job:
+
+| Job | Trigger | Duration | Billed min/push | On critical path |
+| --- | ------- | -------- | --------------- | ---------------- |
+
+Then the proposals, numbered, one per step not classified **keep**:
+
+| # | Job/step | Change | Saves (min/push) | Pros | Cons / what it stops catching |
+| - | -------- | ------ | ---------------- | ---- | ----------------------------- |
+
+Mark each saving measured or estimate. Add an alternative as its own row only
+where there is a real choice, such as building in CI or on the platform.
+
+Stop and let the user pick proposals by number. If the user asked only for an
+audit, or no one can answer, the report is the result.
+
+## 6. Change and measure
+
+- Work on a branch and land it through review. Change only the picked
+  proposals. Ask the user again before anything beyond them, and always before
+  removing a job or changing what triggers or gates a deploy.
 - One experiment per change: parallelism, a browser driver, a cache, a filter.
   A regression then points at one cause.
 - Run the exact CI commands locally before pushing.
 - Every "prefer X" in the references is a hypothesis: benchmark it on the real
   runner against the current number, then keep or revert on the result.
 
-## 6. Verify
+## 7. Verify
 
 Read the next **two** runs: a new cache misses and saves first, and dependency
 or lockfile changes invalidate build layers once.
 
-Done when you have a before/after table per job, the billed minutes per push,
-and every removed check is either redundant (name what covers it) or moved
-(name where it runs).
+Done when this table is filled from those runs, with a total row for billed
+minutes per push:
+
+| # | Change | Job | Before | After | Saved/push | Covered by / moved to |
+| - | ------ | --- | ------ | ----- | ---------- | --------------------- |
+
+"Covered by / moved to" names what still catches a removed check, or where a
+moved one now runs.
