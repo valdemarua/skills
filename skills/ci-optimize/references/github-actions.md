@@ -34,7 +34,7 @@
 gh run list --workflow WORKFLOW.yml -L 10 --json databaseId,conclusion,createdAt,updatedAt
 gh api repos/OWNER/REPO/actions/runs/RUN_ID/jobs --jq '.jobs[] | .name as $j | .steps[] |
   "\($j)\t\(.name)\t\(((.completed_at|fromdate)-(.started_at|fromdate)))s"'
-gh api repos/OWNER/REPO/actions/jobs/JOB_ID/logs     # one finished job's log
+gh api repos/OWNER/REPO/actions/jobs/JOB_ID/logs | grep -iE 'cache|finished in'   # only the lines needed
 # billed minutes per job over recent runs: each job's seconds rounded up to a minute
 gh run list --workflow WORKFLOW.yml -L 50 --event push --json databaseId --jq '.[].databaseId' |
   while read -r id; do gh api repos/OWNER/REPO/actions/runs/$id/jobs --jq '.jobs[] |
@@ -71,11 +71,9 @@ nothing or 404. `gh run view --log` works only once the whole run finished.
   (checkout with `fetch-depth: 0`), match paths with `grep`, write the result
   to `$GITHUB_OUTPUT`, and put `if:` on the gated steps. Test the step locally
   against real commits before pushing.
-- If the project already uses `dorny/paths-filter`: "everything except" needs
-  `predicate-quantifier: every` with `'**'` plus `'!dir/**'` negations; that
-  setting applies to every filter in the step, so a filter with several
-  positive paths must be one brace glob (`'{a,b/**}'`). Matching is picomatch
-  with `dot: true`.
+- A paths-filter action the project already uses falls under the pinning rule
+  below. Read how it combines negations: a setting for "everything except" often
+  applies to every filter in the step. Test its patterns locally.
 - Gate a deploy on the same outputs as the builds it ships, compared with the
   **last deployed commit**, not the push's `before`: after a red push, a
   test-only fix would otherwise skip the deploy and the earlier change never
